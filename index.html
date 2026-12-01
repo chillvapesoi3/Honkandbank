@@ -1021,6 +1021,86 @@
 
     renderTable();
 </script>
+<!-- ปุ่มอัปโหลดสต๊อกขึ้น Firebase Realtime Database -->
+<div style="margin: 12px 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+  <button id="btnUploadFirebase" type="button" style="padding: 8px 14px; cursor: pointer;">
+    ☁️ อัปโหลดสต๊อกขึ้น Firebase
+  </button>
+  <span id="firebaseSyncStatus" style="font-size: 13px;">พร้อมเชื่อมต่อ Firebase</span>
+</div>
 
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+  // 1. ใส่ค่า Config ของโปรเจกต์ Firebase Realtime Database ของคุณ
+  const firebaseConfig = {
+    apiKey: "YOUR_API_KEY",
+    authDomain: "YOUR_PROJECT.firebaseapp.com",
+    databaseURL: "https://YOUR_PROJECT-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "YOUR_PROJECT_ID"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getDatabase(app);
+  const stockRef = ref(db, "honkandbank/stock");
+
+  const btnUpload = document.getElementById("btnUploadFirebase");
+  const statusEl = document.getElementById("firebaseSyncStatus");
+
+  // 2. ดึงข้อมูลสต๊อกปัจจุบันจากเครื่อง (แก้ชื่อ key/ตัวแปรให้ตรงกับแอปของคุณ)
+  function getLocalStockData() {
+    if (Array.isArray(window.stockItems) && window.stockItems.length > 0) {
+      return window.stockItems;
+    }
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      try {
+        const parsed = JSON.parse(localStorage.getItem(k));
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      } catch (_) {}
+    }
+    return [];
+  }
+
+  // 3. ฟังก์ชันเขียนข้อมูลลง Firebase เมื่อกดปุ่มหรือเพิ่ม/แก้สต๊อก
+  async function pushStockToFirebase(items) {
+    statusEl.textContent = "กำลังซิงก์ขึ้น Firebase...";
+    await set(stockRef, {
+      updatedAt: Date.now(),
+      items: items
+    });
+    statusEl.textContent = `ซิงก์แล้ว (${items.length} รายการ)`;
+  }
+
+  btnUpload.addEventListener("click", async () => {
+    const localItems = getLocalStockData();
+    if (!localItems.length) {
+      statusEl.textContent = "ไม่พบข้อมูลสต๊อกในเครื่องนี้สำหรับอัปโหลด";
+      return;
+    }
+    try {
+      await pushStockToFirebase(localItems);
+    } catch (err) {
+      statusEl.textContent = `อัปโหลดไม่สำเร็จ: ${err.message}`;
+    }
+  });
+
+  // 4. ฟังการเปลี่ยนแปลงแบบเรียลไทม์ (เมื่อเครื่องอื่นหรือ Firebase เปลี่ยน ข้อมูลจะอัปเดตทันที)
+  onValue(stockRef, (snapshot) => {
+    const data = snapshot.val();
+    if (!data || !Array.isArray(data.items)) return;
+
+    window.stockItems = data.items;
+    statusEl.textContent = `เรียลไทม์พร้อมใช้งาน (${data.items.length} รายการ)`;
+
+    // เรียกฟังก์ชันวาดหน้าจอของแอปเดิมถ้ามี (เช่น renderStock() หรือ renderApp())
+    if (typeof window.renderStock === "function") window.renderStock(data.items);
+    if (typeof window.renderApp === "function") window.renderApp(data.items);
+  });
+
+  // เผื่อเรียกใช้งานจากโค้ดเพิ่ม/ลบ/แก้ไขสต๊อกเดิมของหน้าเว็บ
+  window.syncStockRealtime = pushStockToFirebase;
+</script>
 </body>
 </html>
