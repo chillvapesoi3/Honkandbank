@@ -1091,7 +1091,19 @@
     const data = snapshot.val();
     if (!data || !Array.isArray(data.items)) return;
 
-    window.stockItems = data.items;
+    window.stockItems = data.items;  if (Array.isArray(window.stockData)) {
+    window.stockData = data.items;
+  }
+  if (Array.isArray(window.items)) {
+    window.items = data.items;
+  }
+
+  if (typeof renderTable === "function") renderTable();
+  if (typeof window.renderTable === "function") window.renderTable(data.items);
+  if (typeof renderSummary === "function") renderSummary();
+  if (typeof updateSummary === "function") updateSummary();
+  if (typeof window.renderStock === "function") window.renderStock(data.items);
+  if (typeof window.renderApp === "function") window.renderApp(data.items);
     statusEl.textContent = `เรียลไทม์พร้อมใช้งาน (${data.items.length} รายการ)`;
 
     // เรียกฟังก์ชันวาดหน้าจอของแอปเดิมถ้ามี (เช่น renderStock() หรือ renderApp())
