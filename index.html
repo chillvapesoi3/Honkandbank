@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Honk and Bank - ระบบจัดการสต๊อกกล่องมือถือ</title>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; font-family: 'Sarabun', sans-serif; }
+        body { background-color: #f1f5f9; margin: 0; padding: 20px; color: #1e293b; }
+        .container { max-width: 1200px; margin: 0 auto; background: #ffffff; padding: 28px; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.06); }
+        
+        /* ส่วนหัวเว็บไซต์ */
+        .header { text-align: center; margin-bottom: 24px; }
+        .header h1 { margin: 0 0 6px 0; font-size: 32px; color: #1e2a78; letter-spacing: 0.5px; }
+        .header p { margin: 0; color: #64748b; font-size: 15px; }
+
+        /* แถบสลับหน้า (Tabs) */
+        .tabs { display: flex; gap: 10px; margin-bottom: 26px; background: #f8fafc; padding: 6px; border-radius: 12px; border: 1px solid #e2e8f0; flex-wrap: wrap; }
+        .tab-btn { flex: 1; min-width: 200px; padding: 14px; border: none; border-radius: 8px; font-size: 15px; font-weight: 700; cursor: pointer; background: transparent; color: #64748b; transition: all 0.2s; }
+        .tab-btn.active { background: #1e2a78; color: #ffffff; box-shadow: 0 2px 6px rgba(30, 42, 120, 0.25); }
+
+        .section-title { font-size: 18px; font-weight: 700; color: #1e293b; margin: 0 0 12px 0; display: flex; align-items: center; gap: 8px; }
+
+        /* กล่องสรุปยอด */
+        .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 26px; }
+        .stat-card { padding: 18px; border-radius: 12px; text-align: center; border: 2px solid transparent; cursor: pointer; transition: 0.2s; }
+        .stat-card:hover { transform: translateY(-2px); }
+        .stat-card.blue { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }
+        .stat-card.orange { background: #fff7ed; border-color: #fed7aa; color: #c2410c; }
+        .stat-card.green { background: #f0fdf4; border-color: #bbf7d0; color: #15803d; }
+        .stat-card.red { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+        .stat-card .label { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+        .stat-card .count { font-size: 28px; font-weight: 700; line-height: 1.2; }
+
+        /* กล่องนำเข้า Excel */
+        .import-box { background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%); border: 2px dashed #6366f1; padding: 20px; border-radius: 12px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; }
+        .import-info h3 { margin: 0 0 4px 0; color: #1e1b4b; font-size: 17px; }
+        .import-info p { margin: 0; color: #4338ca; font-size: 14px; }
+        .btn-excel { background: #4f46e5; color: white; border: none; padding: 12px 22px; border-radius: 8px; font-size: 15px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+        .btn-excel:hover { background: #4338ca; }
+
+        /* ฟอร์มเพิ่มเครื่อง */
+        .form-section { background: #f8fafc; padding: 22px; border-radius: 12px; border: 1px solid #e2e8f0; margin-bottom: 24px; }
+        .form-grid { display: grid; grid-template-columns: 1.1fr 1.2fr 1.1fr 1.2fr 0.8fr 1fr; gap: 12px; margin-bottom: 16px; }
+        .form-group label { display: block; font-size: 13px; margin-bottom: 5px; font-weight: 600; color: #334155; }
+        .form-group input, .form-group select { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background: #fff; }
+        .form-group input:focus, .form-group select:focus { outline: none; border-color: #1e2a78; box-shadow: 0 0 0 3px rgba(30, 42, 120, 0.1); }
+        .btn-submit { width: 100%; padding: 14px; background: #16a34a; color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: 700; cursor: pointer; transition: 0.2s; }
+        .btn-submit:hover { background: #15803d; }
+
+        /* แถบจัดชั้นวางอัตโนมัติ */
+        .bulk-location-bar { background: #eff6ff; border: 1px solid #93c5fd; padding: 16px 20px; border-radius: 12px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+        .bulk-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: 1; justify-content: flex-end; }
+        .btn-auto-col { background: #1d4ed8; color: white; border: none; padding: 10px 18px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 14px; }
+        .btn-auto-col:hover { background: #1e40af; }
+
+        /* กล่องหมวดหมู่สต๊อกกล่องมือถือ */
+        .stock-category-box { background: #ffffff; border: 2px solid #cbd5e1; border-radius: 14px; padding: 22px; margin-bottom: 28px; }
+        .category-tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; border-bottom: 2px solid #f1f5f9; padding-bottom: 14px; }
+        .cat-btn { padding: 8px 14px; border: 1px solid #cbd5e1; border-radius: 20px; background: #f8fafc; color: #475569; font-size: 13px; font-weight: 600; cursor: pointer; transition: 0.2s; }
+        .cat-btn:hover { background: #e2e8f0; }
+        .cat-btn.active { background: #1e2a78; color: #ffffff; border-color: #1e2a78; }
+
+        /* ช่องค้นหาและปุ่มค้นหา */
+        .table-header-bar { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 14px; flex-wrap: wrap; }
+        .search-group { display: flex; gap: 8px; flex: 1; min-width: 320px; }
+        .search-group input { flex: 1; padding: 11px 16px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 15px; }
+        .search-group input:focus { outline: none; border-color: #1e2a78; }
+        .btn-search { background: #1e2a78; color: white; border: none; padding: 0 20px; border-radius: 8px; font-size: 15px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+        .btn-search:hover { background: #151e59; }
+        .btn-clear-search { background: #e2e8f0; color: #475569; border: none; padding: 0 14px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+        .btn-clear-search:hover { background: #cbd5e1; }
+
+        /* ตารางแสดงข้อมูล */
+        .table-wrapper { overflow-x: auto; border-radius: 10px; border: 1px solid #e2e8f0; max-height: 550px; overflow-y: auto; }
+        table { width: 100%; border-collapse: collapse; background: #fff; }
+        th { background: #1e2a78; color: white; padding: 13px 14px; font-size: 14px; font-weight: 600; text-align: left; white-space: nowrap; position: sticky; top: 0; z-index: 10; }
+        td { padding: 12px 14px; border-bottom: 1px solid #e2e8f0; font-size: 14px; vertical-align: middle; }
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background-color: #f8fafc; }
+        
+        @keyframes highlightRow { 0% { background-color: #bbf7d0; } 100% { background-color: transparent; } }
+        .new-item-highlight { animation: highlightRow 3s ease-out; }
+        
+        .text-center { text-align: center; }
+        .text-right { text-align: right; }
+
+        /* ป้ายสถานะและปุ่มกด */
+        .badge { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 700; }
+        .badge.ready { background: #dcfce7; color: #166534; }
+        .badge.sold { background: #e0e7ff; color: #1e40af; }
+        .loc-badge { display: inline-block; background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 13px; }
+        .loc-badge.empty { background: #fee2e2; color: #b91c1c; border-color: #f87171; }
+        .note-tag { display: inline-block; background: #fee2e2; color: #dc2626; font-size: 12px; padding: 2px 8px; border-radius: 4px; font-weight: 700; margin-top: 3px; }
+        
+        .btn-edit { background: #f59e0b; color: white; border: none; padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; margin-right: 3px; }
+        .btn-edit:hover { background: #d97706; }
+        .btn-sell { background: #0284c7; color: white; border: none; padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; margin-right: 3px; }
+        .btn-sell:hover { background: #0369a1; }
+        .btn-print-row { background: #4f46e5; color: white; border: none; padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; margin-right: 3px; }
+        .btn-print-row:hover { background: #4338ca; }
+        .btn-del { background: #fee2e2; color: #dc2626; border: none; padding: 6px 9px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; }
+        .btn-del:hover { background: #fecaca; }
+
+        /* หน้าแผนผังชั้นวางสินค้า */
+        .shelf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin-bottom: 24px; }
+        .shelf-card { background: #fff; border: 2px solid #cbd5e1; border-radius: 12px; padding: 18px; transition: 0.2s; display: flex; flex-direction: column; justify-content: space-between; }
+        .shelf-card:hover { border-color: #1e2a78; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+        .shelf-card.selected { border-color: #1e2a78; background: #eff6ff; }
+        .shelf-card-top { cursor: pointer; }
+        .shelf-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .shelf-name { font-size: 18px; font-weight: 700; color: #1e2a78; }
+        .shelf-count { background: #1e2a78; color: white; padding: 3px 10px; border-radius: 20px; font-size: 13px; font-weight: 700; }
+        .shelf-models { font-size: 13px; color: #475569; line-height: 1.5; margin-bottom: 14px; }
+        .btn-add-shelf { width: 100%; background: #16a34a; color: white; border: none; padding: 9px 12px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; transition: 0.2s; }
+        .btn-add-shelf:hover { background: #15803d; }
+
+        /* หน้าต่าง Modal */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.6); display: none; justify-content: center; align-items: center; z-index: 2000; padding: 16px; }
+        .modal-box { background: #fff; padding: 26px; border-radius: 14px; width: 100%; max-width: 500px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+        .modal-box h3 { margin: 0 0 16px 0; color: #1e2a78; font-size: 20px; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; }
+        .modal-box .form-group { margin-bottom: 12px; }
+        .modal-actions { display: flex; gap: 10px; margin-top: 18px; }
+        .btn-cancel { flex: 1; padding: 12px; background: #e2e8f0; color: #475569; border: none; border-radius: 8px; font-size: 15px; font-weight: 700; cursor: pointer; }
+        .btn-save-edit { flex: 1; padding: 12px; background: #1e2a78; color: #fff; border: none; border-radius: 8px; font-size: 15px; font-weight: 700; cursor: pointer; }
+
+        .toast { position: fixed; bottom: 24px; right: 24px; background: #15803d; color: white; padding: 14px 22px; border-radius: 10px; font-weight: 600; box-shadow: 0 4px 15px rgba(0,0,0,0.2); display: none; z-index: 3000; }
+        .hidden { display: none; }
+
+        /* ออกแบบใบปะหน้าตามรูปตัวอย่างของร้าน */
+        .label-wrapper { background: #f8fafc; padding: 20px; border-radius: 12px; border: 1px solid #cbd5e1; margin-top: 20px; }
+        .label-hint { text-align: center; font-size: 13px; color: #4f46e5; margin-bottom: 12px; font-weight: 700; }
+        .shipping-label {
+            width: 100%;
+            max-width: 480px;
+            margin: 0 auto;
+            background: #ffffff;
+            color: #000000;
+            padding: 20px 22px;
+            border: 1.5px solid #000000;
+            font-family: 'Sarabun', sans-serif;
+            line-height: 1.45;
+        }
+        .lbl-code {
+            text-align: center;
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 14px;
+            letter-spacing: 0.5px;
+        }
+        .lbl-section {
+            border-left: 1.5px solid #000000;
+            padding-left: 12px;
+            margin-bottom: 18px;
+        }
+        .lbl-section-title {
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+        .lbl-sender-body {
+            text-align: center;
+            font-size: 17px;
+            font-weight: 700;
+            line-height: 1.5;
+            padding-right: 12px;
+        }
+        .lbl-receiver-name {
+            text-align: center;
+            font-size: 17px;
+            font-weight: 700;
+            margin-bottom: 10px;
+            padding-right: 12px;
+        }
+        .lbl-receiver-addr {
+            text-align: center;
+            font-size: 16px;
+            font-weight: 700;
+            line-height: 1.5;
+            margin-bottom: 16px;
+            padding-right: 12px;
+        }
+        .lbl-warning {
+            text-align: center;
+            padding-right: 12px;
+        }
+        .lbl-warning-title {
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 2px;
+        }
+        .lbl-warning-sub {
+            font-size: 13px;
+            font-weight: 700;
+            line-height: 1.4;
+        }
+        .editable-text {
+            outline: none;
+            border-radius: 3px;
+            transition: background 0.15s;
+        }
+        .editable-text:hover, .editable-text:focus {
+            background-color: #fef9c3;
+        }
+
+        @media print {
+            body * { visibility: hidden; }
+            #printArea, #printArea * { visibility: visible; }
+            #printArea {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                max-width: 100%;
+                border: none;
+                padding: 10px;
+            }
+            .editable-text:hover, .editable-text:focus { background-color: transparent !important; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>📱 Honk and Bank</h1>
+        <p>ระบบจัดการสต๊อกกล่องมือถือ แผนผังชั้นวางสินค้า และพิมพ์ใบปะหน้าจัดส่ง</p>
+    </div>
+
+    <div class="tabs">
+        <button class="tab-btn active" id="mainTab-add" onclick="switchTab('add')">➕ เพิ่มกล่องมือถือเข้าสต๊อก</button>
+        <button class="tab-btn" id="mainTab-box" onclick="switchTab('box')">📦 สต๊อกกล่องมือถือ & พิมพ์ใบปะหน้า (<span id="badgeTotalReady">0</span>)</button>
+        <button class="tab-btn" id="mainTab-shelf" onclick="switchTab('shelf')">🗄️ แผนผังชั้นวางสินค้า (<span id="badgeShelfCount">0</span> ชั้น)</button>
+    </div>
+
+    <!-- หน้าที่ 1: เพิ่มกล่องมือถือเข้าสต๊อก -->
+    <div id="tab-add">
+        <div class="section-title">📊 สรุปภาพรวมสต๊อกกล่องมือถือ</div>
+        <div class="stats-grid">
+            <div class="stat-card blue" onclick="goToBoxCategory('มือ 1')">
+                <div class="label">เครื่องมือ 1 (พร้อมจัดส่ง)</div>
+                <div class="count" id="countNew">0 กล่อง</div>
+            </div>
+            <div class="stat-card orange" onclick="goToBoxCategory('มือ 2')">
+                <div class="label">เครื่องมือ 2 (พร้อมจัดส่ง)</div>
+                <div class="count" id="countUsed">0 กล่อง</div>
+            </div>
+            <div class="stat-card red" onclick="goToBoxCategory('no-loc')">
+                <div class="label">⚠️ ยังไม่ระบุชั้นวาง</div>
+                <div class="count" id="countNoLoc">0 กล่อง</div>
+            </div>
+            <div class="stat-card green" onclick="goToBoxCategory('จัดส่งแล้ว')">
+                <div class="label">จัดส่งแล้วทั้งหมด</div>
+                <div class="count" id="countSold">0 กล่อง</div>
+            </div>
+        </div>
+
+        <div class="import-box">
+            <div class="import-info">
+                <h3>📥 นำเข้าข้อมูลจากไฟล์ Excel (จัดชั้นวางตามคอลัมน์อัตโนมัติ)</h3>
+                <p>รองรับไฟล์ .xlsx, .xls, .csv ระบบจะดึงรหัสและจัดลง "ชั้น 1 - ชั้น 8" ตามลำดับคอลัมน์ให้อัตโนมัติ</p>
+            </div>
+            <div>
+                <input type="file" id="excelFileInput" accept=".xlsx, .xls, .csv" style="display: none;" onchange="handleExcelUpload(event)">
+                <button class="btn-excel" onclick="document.getElementById('excelFileInput').click()">📂 เลือกไฟล์ Excel เพื่อดึงข้อมูล</button>
+            </div>
+        </div>
+
+        <div class="form-section" id="addFormSection">
+            <div class="section-title" style="margin-bottom: 16px;">📝 กรอกข้อมูลเพิ่มกล่องมือถือเข้าสต๊อก</div>
+            <form id="stockForm" onsubmit="addPhone(event)">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>1. เลขบิล / IMEI *</label>
+                        <input type="text" id="imei" required placeholder="เช่น HBP-2026...">
+                    </div>
+                    <div class="form-group">
+                        <label>2. รุ่นโทรศัพท์ / iPad *</label>
+                        <input type="text" id="model" required placeholder="เช่น Iphone 17 Promax">
+                    </div>
+                    <div class="form-group">
+                        <label>3. ตำแหน่งชั้นวาง *</label>
+                        <input type="text" id="location" placeholder="เช่น ชั้น 1, ชั้น 2">
+                    </div>
+                    <div class="form-group">
+                        <label>4. ชื่อ-นามสกุล ลูกค้า</label>
+                        <input type="text" id="customerName" placeholder="กรอกชื่อ-นามสกุลลูกค้า">
+                    </div>
+                    <div class="form-group">
+                        <label>5. สภาพสินค้า</label>
+                        <select id="condition">
+                            <option value="มือ 1">มือ 1</option>
+                            <option value="มือ 2">มือ 2</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>6. ความจุ / สี / หมายเหตุ</label>
+                        <input type="text" id="spec" placeholder="เช่น 256GB สีเงิน">
+                    </div>
+                </div>
+                <button type="submit" class="btn-submit">➕ เพิ่มกล่องมือถือเข้าสต๊อก</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- หน้าที่ 2: สต๊อกกล่องมือถือ & พิมพ์ใบปะหน้า -->
+    <div id="tab-box" class="hidden">
+        <div class="bulk-location-bar">
+            <div>
+                <strong style="color: #1e3a8a; font-size: 15px;">🗂️ จัดชั้นวางอัตโนมัติตามคอลัมน์ Excel</strong>
+                <div style="font-size: 13px; color: #1d4ed8;">กดปุ่มเพื่อจัดกลุ่มรุ่นสินค้าเข้า ชั้น 1 - ชั้น 8 ให้ตรงตามตาราง Excel ทันที</div>
+            </div>
+            <div class="bulk-controls">
+                <button class="btn-auto-col" onclick="autoAssignByExcelColumns()">✨ จัดชั้นวางตามคอลัมน์ Excel ทันที</button>
+            </div>
+        </div>
+
+        <div class="stock-category-box">
+            <div class="table-header-bar">
+                <div class="section-title" style="margin: 0; color: #1e2a78;">📦 หมวดหมู่สต๊อกกล่องมือถือ</div>
+                <div class="search-group">
+                    <input type="text" id="searchInput" onkeyup="if(event.key==='Enter') renderTable()" placeholder="พิมพ์รหัสบิล, ชื่อรุ่น, ชื่อลูกค้า หรือชั้นวาง...">
+                    <button class="btn-search" onclick="renderTable()">🔍 ค้นหากล่อง</button>
+                    <button class="btn-clear-search" onclick="clearSearch()">ล้างคำค้น</button>
+                </div>
+            </div>
+
+            <div class="category-tabs">
+                <button class="cat-btn active" id="cat-ready" onclick="setCategory('ready')">🟢 พร้อมจัดส่งทั้งหมด</button>
+                <button class="cat-btn" id="cat-no-loc" onclick="setCategory('no-loc')">⚠️ ยังไม่ระบุชั้นวาง</button>
+                <button class="cat-btn" id="cat-มือ 1" onclick="setCategory('มือ 1')">🔵 มือ 1</button>
+                <button class="cat-btn" id="cat-มือ 2" onclick="setCategory('มือ 2')">🟠 มือ 2</button>
+                <button class="cat-btn" id="cat-จัดส่งแล้ว" onclick="setCategory('จัดส่งแล้ว')">🚚 จัดส่งแล้ว</button>
+            </div>
+
+            <div style="font-size: 13px; color: #64748b; margin-bottom: 10px;" id="showingCountText">กำลังแสดง 0 รายการ</div>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ตำแหน่งชั้นวาง</th>
+                            <th>เลขบิล / IMEI</th>
+                            <th>รุ่นโทรศัพท์ และ รายละเอียด</th>
+                            <th>ชื่อ-นามสกุล ลูกค้า</th>
+                            <th class="text-center">สภาพ</th>
+                            <th class="text-center">สถานะ</th>
+                            <th class="text-center">จัดการ / พิมพ์ใบปะหน้า</th>
+                        </tr>
+                    </thead>
+                    <tbody id="stockTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ส่วนพิมพ์ใบปะหน้าตามแบบในรูป -->
+        <div class="form-section" id="printFormSection">
+            <div class="section-title" style="margin-bottom: 12px;">🖨️ พิมพ์ใบปะหน้ากล่องมือถือ (รูปแบบบริษัท แฮนด์ดีล จำกัด)</div>
+            <div class="form-grid" style="grid-template-columns: repeat(3, 1fr);">
+                <div class="form-group">
+                    <label>1. เลขบิล / รหัสสัญญาด้านบน</label>
+                    <input type="text" id="custCode" oninput="updateLabel()" placeholder="เช่น HBP-20261130012">
+                </div>
+                <div class="form-group">
+                    <label>2. ชื่อผู้รับ และ เบอร์โทรศัพท์</label>
+                    <input type="text" id="custNamePhone" oninput="updateLabel()" placeholder="เช่น คุณ ชนกันต์ จตุรังค์  0953685499">
+                </div>
+                <div class="form-group">
+                    <label>3. ที่อยู่จัดส่งผู้รับ</label>
+                    <input type="text" id="custAddress" oninput="updateLabel()" placeholder="บ้านเลขที่ หมู่ ตำบล อำเภอ จังหวัด รหัสไปรษณีย์">
+                </div>
+            </div>
+            <button class="btn-submit" style="background: #1e2a78;" onclick="window.print()">🖨️ สั่งพิมพ์ใบปะหน้านี้</button>
+
+            <div class="label-wrapper">
+                <div class="label-hint">💡 คุณสามารถคลิกพิมพ์แก้ไขข้อความในกรอบใบปะหน้าด้านล่างนี้ได้โดยตรงก่อนสั่งพิมพ์</div>
+                
+                <div id="printArea" class="shipping-label">
+                    <!-- รหัสบิลด้านบนสุด -->
+                    <div class="lbl-code editable-text" contenteditable="true" id="lblCode">HBP-20261130012</div>
+
+                    <!-- ส่วนผู้ส่ง -->
+                    <div class="lbl-section">
+                        <div class="lbl-section-title">ผู้ส่ง</div>
+                        <div class="lbl-sender-body editable-text" contenteditable="true" id="lblSender">
+                            บริษัท แฮนด์ดีล จำกัด(Houk&amp;Bank)<br>
+                            182 ลาดพร้าว 122 (มหาดไทย 1 )<br>
+                            แขวงพลับพลา เขตวังทองหลาง<br>
+                            กรุงเทพมหานคร 10310
+                        </div>
+                    </div>
+
+                    <!-- ส่วนผู้รับ -->
+                    <div class="lbl-section" style="margin-bottom: 0;">
+                        <div class="lbl-section-title">ผู้รับ</div>
+                        <div class="lbl-receiver-name editable-text" contenteditable="true" id="lblReceiverName">
+                            คุณ ชนกันต์ จตุรังค์ &nbsp;0953685499
+                        </div>
+                        <div class="lbl-receiver-addr editable-text" contenteditable="true" id="lblReceiverAddr">
+                            บ้านเลขที่ 456 หมู่ 4 บ้านนาพิพาน ตำบลปะโค<br>
+                            อำเภอเมืองหนองคาย จังหวัดหนองคาย 43000<br>
+                            ตรงไปสุดซอย เลี้ยวขวา บ้านสีเทา ซ้ายมือ ตรงข้าม<br>
+                            สวนต้นยาง หน้าบ้านมีกอไผ่
+                        </div>
+                        <div class="lbl-warning editable-text" contenteditable="true" id="lblWarning">
+                            <div class="lbl-warning-title">☎ โทรก่อนส่งเท่านั้นค่ะ!</div>
+                            <div class="lbl-warning-sub">
+                                กรุณาโทรแจ้งผู้รับก่อนจัดส่งเท่านั้น<br>
+                                หากไม่มีการแจ้งก่อนจัดส่ง ผู้จัดส่งในระบบเป็นผู้รับผิดชอบ
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- หน้าที่ 3: แผนผังชั้นวางสินค้า -->
+    <div id="tab-shelf" class="hidden">
+        <div class="table-header-bar" style="margin-bottom: 18px;">
+            <div>
+                <div class="section-title" style="margin: 0;">🗄️ แผนผังชั้นวางสินค้า (เรียงตามคอลัมน์ Excel)</div>
+                <div style="font-size: 13px; color: #64748b;">กดปุ่ม "+ เพิ่มสินค้า" เพื่อเพิ่มกล่องลงชั้นนั้น หรือคลิกที่การ์ดเพื่อดูรายการในชั้น</div>
+            </div>
+            <div class="search-group" style="max-width: 450px;">
+                <input type="text" id="shelfSearchInput" onkeyup="if(event.key==='Enter') searchShelfItem()" placeholder="พิมพ์รหัสบิล หรือชื่อรุ่น เพื่อหาว่าอยู่ชั้นไหน...">
+                <button class="btn-search" onclick="searchShelfItem()">🔍 ค้นหาชั้นวาง</button>
+            </div>
+        </div>
+
+        <div id="shelfSearchResult" class="hidden" style="background: #fef3c7; border: 2px solid #f59e0b; padding: 14px 18px; border-radius: 10px; margin-bottom: 18px; font-size: 15px;"></div>
+        
+        <div class="shelf-grid" id="shelfGrid"></div>
+
+        <div id="shelfDetailBox" class="stock-category-box hidden">
+            <div class="table-header-bar">
+                <div class="section-title" style="margin: 0; color: #1e2a78;" id="selectedShelfTitle">📦 รายการกล่องในชั้น</div>
+                <button class="btn-add-shelf" style="width: auto; padding: 8px 16px;" id="btnAddInsideShelfDetail">➕ เพิ่มสินค้าในชั้นนี้</button>
+            </div>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>เลขบิล / IMEI</th>
+                            <th>รุ่นโทรศัพท์ และ รายละเอียด</th>
+                            <th>ชื่อ-นามสกุล ลูกค้า</th>
+                            <th class="text-center">สภาพ</th>
+                            <th class="text-center">จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="shelfTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- หน้าต่างแก้ไขข้อมูล -->
+<div id="editModal" class="modal-overlay">
+    <div class="modal-box">
+        <h3>✏️ แก้ไขข้อมูลกล่องมือถือ</h3>
+        <input type="hidden" id="editId">
+        <div class="form-group">
+            <label>ตำแหน่งชั้นวาง (เช่น ชั้น 1, ชั้น 2)</label>
+            <input type="text" id="editLocation" placeholder="ระบุตำแหน่งชั้นวาง">
+        </div>
+        <div class="form-group">
+            <label>เลขบิล / IMEI *</label>
+            <input type="text" id="editImei" required>
+        </div>
+        <div class="form-group">
+            <label>ชื่อรุ่นสินค้า *</label>
+            <input type="text" id="editModel" required>
+        </div>
+        <div class="form-group">
+            <label>ชื่อ-นามสกุล ลูกค้า</label>
+            <input type="text" id="editCustomerName" placeholder="กรอกชื่อ-นามสกุลลูกค้า">
+        </div>
+        <div class="form-group">
+            <label>ความจุ / สี / รายละเอียด</label>
+            <input type="text" id="editSpec">
+        </div>
+        <div class="form-group">
+            <label>สภาพสินค้า</label>
+            <select id="editCondition">
+                <option value="มือ 1">มือ 1</option>
+                <option value="มือ 2">มือ 2</option>
+            </select>
+        </div>
+        <div class="modal-actions">
+            <button type="button" class="btn-cancel" onclick="closeEditModal()">ยกเลิก</button>
+            <button type="button" class="btn-save-edit" onclick="saveEditPhone()">💾 บันทึกการแก้ไข</button>
+        </div>
+    </div>
+</div>
+
+<div id="toastMsg" class="toast">✅ บันทึกข้อมูลเรียบร้อยแล้ว!</div>
+
+<script>
+    let phones = JSON.parse(localStorage.getItem('phoneStockData')) || [];
+    let currentCategory = 'ready';
+    let lastAddedId = null;
+    let currentSelectedShelf = null;
+
+    const columnShelfMap = [
+        { shelf: 'ชั้น 1', defaultModel: 'Iphone 17 Promax', keywords: ['17 promax', '17 pro max', 'iphone 17'] },
+        { shelf: 'ชั้น 2', defaultModel: 'ss A17', keywords: ['a17', 'ss a17'] },
+        { shelf: 'ชั้น 3', defaultModel: 'ss S25FE', keywords: ['s25fe', 's25 fe'] },
+        { shelf: 'ชั้น 4', defaultModel: 'iPhone air', keywords: ['iphone air', 'air'] },
+        { shelf: 'ชั้น 5', defaultModel: 'iPhone 15 Promax', keywords: ['15 promax', '15 pro max', 'iphone 15', 'iphone 16', 'iphone 14', 'iphone 13'] },
+        { shelf: 'ชั้น 6', defaultModel: 'iPadGen 11 Silver', keywords: ['ipadgen 11', 'ipad gen 11'] },
+        { shelf: 'ชั้น 7', defaultModel: 'iPadGen 9', keywords: ['ipadgen 9', 'ipad gen 9'] },
+        { shelf: 'ชั้น 8', defaultModel: 'ipadgen 10', keywords: ['ipadgen 10', 'ipad gen 10'] }
+    ];
+
+    function detectShelfFromModel(modelName) {
+        const lower = modelName.toLowerCase();
+        for (const item of columnShelfMap) {
+            if (item.keywords.some(k => lower.includes(k))) {
+                return item.shelf;
+            }
+        }
+        return '';
+    }
+
+    function autoAssignByExcelColumns() {
+        let updatedCount = 0;
+        phones.forEach(p => {
+            const matchedShelf = detectShelfFromModel(p.model);
+            if (matchedShelf && p.location !== matchedShelf) {
+                p.location = matchedShelf;
+                updatedCount++;
+            }
+        });
+        saveAndRender();
+        showToast(`✨ จัดกลุ่มสินค้าเข้า ชั้น 1 - ชั้น 8 เรียบร้อยแล้ว (${updatedCount} กล่อง)`);
+    }
+
+    function switchTab(tab) {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById('tab-add').classList.add('hidden');
+        document.getElementById('tab-box').classList.add('hidden');
+        document.getElementById('tab-shelf').classList.add('hidden');
+
+        document.getElementById('tab-' + tab).classList.remove('hidden');
+        document.getElementById('mainTab-' + tab).classList.add('active');
+
+        if (tab === 'shelf') renderShelfMap();
+    }
+
+    function quickAddToShelf(shelfName, defaultModelName) {
+        switchTab('add');
+        document.getElementById('location').value = shelfName;
+        document.getElementById('model').value = defaultModelName || '';
+        document.getElementById('addFormSection').scrollIntoView({ behavior: 'smooth' });
+        document.getElementById('imei').focus();
+        showToast(`📝 กรอกข้อมูลเพื่อเพิ่มลง "${shelfName}"`);
+    }
+
+    function goToBoxCategory(cat) {
+        switchTab('box');
+        setCategory(cat);
+    }
+
+    function setCategory(category) {
+        currentCategory = category;
+        document.querySelectorAll('.cat-btn').forEach(btn => btn.classList.remove('active'));
+        const activeBtn = document.getElementById('cat-' + category);
+        if (activeBtn) activeBtn.classList.add('active');
+        renderTable();
+    }
+
+    function clearSearch() {
+        document.getElementById('searchInput').value = '';
+        renderTable();
+    }
+
+    function showToast(text) {
+        const toast = document.getElementById('toastMsg');
+        toast.innerText = text;
+        toast.style.display = 'block';
+        setTimeout(() => { toast.style.display = 'none'; }, 3500);
+    }
+
+    function handleExcelUpload(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, { type: 'array' });
+                const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
+
+                if (rows.length < 2) {
+                    alert('⚠️ ไม่พบข้อมูลในไฟล์ Excel');
+                    return;
+                }
+
+                const headers = rows[0];
+                let currentModels = {};
+                let currentShelves = {};
+                let colCounter = 1;
+
+                for (let c = 0; c < headers.length; c++) {
+                    const h = String(headers[c]).trim();
+                    if (h) {
+                        currentModels[c] = h;
+                        currentShelves[c] = `ชั้น ${colCounter}`;
+                        colCounter++;
+                    }
+                }
+
+                const existingImeis = new Set(phones.map(p => p.imei.toLowerCase()));
+                let addedCount = 0;
+                let duplicateCount = 0;
+
+                for (let r = 1; r < rows.length; r++) {
+                    const row = rows[r];
+                    for (let c = 0; c < row.length; c++) {
+                        const cellVal = String(row[c]).trim();
+                        if (!cellVal) continue;
+
+                        const isCode = /^(HBP|INV|PJ|IV|KK|DP|VSA|VHK|VP|68SP|\d{6,})/i.test(cellVal);
+
+                        if (isCode) {
+                            if (existingImeis.has(cellVal.toLowerCase())) {
+                                duplicateCount++;
+                                continue;
+                            }
+
+                            let noteText = '';
+                            let modelName = currentModels[c] || 'ไม่ระบุรุ่น';
+                            let shelfName = currentShelves[c] || detectShelfFromModel(modelName);
+
+                            if (c + 1 < row.length) {
+                                const nextCell = String(row[c + 1]).trim();
+                                if (nextCell && !headers[c + 1]) {
+                                    if (nextCell.includes('คืนเครื่อง') || nextCell.includes('หนีเสีย')) {
+                                        noteText = nextCell;
+                                    } else if (/^(iphone|ipad|air|ss)/i.test(nextCell)) {
+                                        currentModels[c] = nextCell;
+                                        modelName = nextCell;
+                                    } else {
+                                        noteText = nextCell;
+                                    }
+                                }
+                            }
+
+                            phones.unshift({
+                                id: Date.now() + Math.random(),
+                                imei: cellVal,
+                                model: modelName,
+                                location: shelfName,
+                                customerName: '',
+                                spec: noteText ? 'นำเข้าจาก Excel' : 'นำเข้าจาก Excel',
+                                note: noteText,
+                                condition: 'มือ 1',
+                                status: 'พร้อมจัดส่ง'
+                            });
+
+                            existingImeis.add(cellVal.toLowerCase());
+                            addedCount++;
+                        } else {
+                            if (/^(iphone|ipad|air|ss)/i.test(cellVal)) {
+                                currentModels[c] = cellVal;
+                            }
+                        }
+                    }
+                }
+
+                saveAndRender();
+                switchTab('box');
+                setCategory('ready');
+                alert(`✅ นำเข้าสำเร็จ ${addedCount} กล่อง และจัดลง ชั้น 1 - ชั้น 8 ตามคอลัมน์เรียบร้อย!${duplicateCount > 0 ? `
+(ข้ามรหัสที่ซ้ำกัน ${duplicateCount} รายการ)` : ''}`);
+            } catch (err) {
+                alert('❌ เกิดข้อผิดพลาดในการอ่านไฟล์: ' + err.message);
+            }
+            event.target.value = '';
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
+    function addPhone(e) {
+        e.preventDefault();
+        const imei = document.getElementById('imei').value.trim();
+        
+        if (phones.some(p => p.imei.toLowerCase() === imei.toLowerCase() && p.status === 'พร้อมจัดส่ง')) {
+            alert('⚠️ เลขบิล / IMEI นี้มีอยู่ในสต๊อกพร้อมจัดส่งแล้ว!');
+            return;
+        }
+
+        const newId = Date.now();
+        const modelVal = document.getElementById('model').value.trim();
+        let locVal = document.getElementById('location').value.trim();
+        if (!locVal) locVal = detectShelfFromModel(modelVal);
+
+        const newPhone = {
+            id: newId,
+            imei: imei,
+            model: modelVal,
+            location: locVal,
+            customerName: document.getElementById('customerName').value.trim() || '-',
+            spec: document.getElementById('spec').value.trim() || '-',
+            note: '',
+            condition: document.getElementById('condition').value,
+            status: 'พร้อมจัดส่ง'
+        };
+
+        lastAddedId = newId;
+        phones.unshift(newPhone);
+        document.getElementById('stockForm').reset();
+        
+        saveAndRender();
+        switchTab('box');
+        setCategory('ready');
+        showToast(`✅ เพิ่ม ${newPhone.model} ${locVal ? 'ไว้ที่ ' + locVal : ''} เรียบร้อยแล้ว!`);
+    }
+
+    function openEditModal(id) {
+        const phone = phones.find(p => p.id === id);
+        if (!phone) return;
+        document.getElementById('editId').value = phone.id;
+        document.getElementById('editLocation').value = phone.location || '';
+        document.getElementById('editImei').value = phone.imei;
+        document.getElementById('editModel').value = phone.model;
+        document.getElementById('editCustomerName').value = (phone.customerName && phone.customerName !== '-') ? phone.customerName : '';
+        document.getElementById('editSpec').value = phone.spec === '-' ? '' : phone.spec;
+        document.getElementById('editCondition').value = phone.condition;
+        document.getElementById('editModal').style.display = 'flex';
+    }
+
+    function closeEditModal() {
+        document.getElementById('editModal').style.display = 'none';
+    }
+
+    function saveEditPhone() {
+        const id = Number(document.getElementById('editId').value);
+        const newImei = document.getElementById('editImei').value.trim();
+        const newModel = document.getElementById('editModel').value.trim();
+        if (!newImei || !newModel) {
+            alert('⚠️ กรุณากรอกเลขบิล / IMEI และชื่อรุ่นสินค้า');
+            return;
+        }
+        const index = phones.findIndex(p => p.id === id);
+        if (index !== -1) {
+            phones[index].location = document.getElementById('editLocation').value.trim();
+            phones[index].imei = newImei;
+            phones[index].model = newModel;
+            phones[index].customerName = document.getElementById('editCustomerName').value.trim() || '-';
+            phones[index].spec = document.getElementById('editSpec').value.trim() || '-';
+            phones[index].condition = document.getElementById('editCondition').value;
+            saveAndRender();
+            if (!document.getElementById('tab-shelf').classList.contains('hidden')) renderShelfMap();
+            closeEditModal();
+            showToast('✏️ บันทึกการแก้ไขเรียบร้อยแล้ว!');
+        }
+    }
+
+    function fillPrintLabel(imei, model, spec, customerName) {
+        document.getElementById('custCode').value = imei;
+        if (customerName && customerName !== '-') {
+            document.getElementById('custNamePhone').value = customerName;
+        }
+        updateLabel();
+        document.getElementById('printFormSection').scrollIntoView({ behavior: 'smooth' });
+        showToast('📋 ดึงข้อมูลลงใบปะหน้าเรียบร้อยแล้ว');
+    }
+
+    function markAsSold(id) {
+        if (confirm('ยืนยันว่ากล่องนี้ "จัดส่งแล้ว" ใช่หรือไม่?')) {
+            const index = phones.findIndex(p => p.id === id);
+            if (index !== -1) {
+                phones[index].status = 'จัดส่งแล้ว';
+                saveAndRender();
+                if (!document.getElementById('tab-shelf').classList.contains('hidden')) renderShelfMap();
+                showToast('🚚 อัปเดตสถานะเป็น "จัดส่งแล้ว" เรียบร้อย');
+            }
+        }
+    }
+
+    function deletePhone(id) {
+        if (confirm('ต้องการลบรายการนี้ออกจากระบบใช่หรือไม่?')) {
+            phones = phones.filter(p => p.id !== id);
+            saveAndRender();
+            if (!document.getElementById('tab-shelf').classList.contains('hidden')) renderShelfMap();
+        }
+    }
+
+    function saveAndRender() {
+        localStorage.setItem('phoneStockData', JSON.stringify(phones));
+        renderTable();
+    }
+
+    function renderTable() {
+        const keyword = document.getElementById('searchInput').value.toLowerCase().trim();
+        const tbody = document.getElementById('stockTableBody');
+        tbody.innerHTML = '';
+
+        let countNew = 0, countUsed = 0, countSold = 0, countNoLoc = 0;
+        let filteredList = [];
+        const shelfSet = new Set();
+
+        phones.forEach(p => {
+            const isReady = (p.status === 'พร้อมจัดส่ง' || p.status === 'พร้อมขาย');
+            if (isReady) {
+                if (p.condition === 'มือ 1') countNew++;
+                else countUsed++;
+                if (!p.location || p.location.trim() === '') countNoLoc++;
+                else shelfSet.add(p.location.trim());
+            } else {
+                countSold++;
+            }
+
+            let matchCategory = false;
+            if (currentCategory === 'ready' && isReady) matchCategory = true;
+            else if (currentCategory === 'no-loc' && isReady && (!p.location || p.location.trim() === '')) matchCategory = true;
+            else if (currentCategory === 'มือ 1' && isReady && p.condition === 'มือ 1') matchCategory = true;
+            else if (currentCategory === 'มือ 2' && isReady && p.condition === 'มือ 2') matchCategory = true;
+            else if (currentCategory === 'จัดส่งแล้ว' && !isReady) matchCategory = true;
+
+            const matchKeyword = !keyword || 
+                p.imei.toLowerCase().includes(keyword) || 
+                p.model.toLowerCase().includes(keyword) ||
+                (p.customerName && p.customerName.toLowerCase().includes(keyword)) ||
+                (p.location && p.location.toLowerCase().includes(keyword)) ||
+                (p.note && p.note.toLowerCase().includes(keyword));
+
+            if (matchCategory && matchKeyword) {
+                filteredList.push(p);
+            }
+        });
+
+        const displayList = filteredList.slice(0, 300);
+        document.getElementById('showingCountText').innerText = `พบทั้งหมด ${filteredList.length} กล่อง${filteredList.length > 300 ? ' (แสดง 300 รายการแรก)' : ''}`;
+
+        displayList.forEach(p => {
+            const isReady = (p.status === 'พร้อมจัดส่ง' || p.status === 'พร้อมขาย');
+            const statusText = isReady ? 'พร้อมจัดส่ง' : 'จัดส่งแล้ว';
+            const locHtml = p.location 
+                ? `<span class="loc-badge">📍 ${p.location}</span>` 
+                : `<span class="loc-badge empty">⚠️ ยังไม่ระบุชั้น</span>`;
+            const noteHtml = p.note ? `<div><span class="note-tag">⚠️ ${p.note}</span></div>` : '';
+            const custDisplay = (p.customerName && p.customerName !== '-') ? `<strong>${p.customerName}</strong>` : `<span style="color:#94a3b8;">-</span>`;
+
+            const tr = document.createElement('tr');
+            if (p.id === lastAddedId) {
+                tr.className = 'new-item-highlight';
+                lastAddedId = null;
+            }
+            tr.innerHTML = `
+                <td>${locHtml}</td>
+                <td><strong>${p.imei}</strong></td>
+                <td>
+                    <div style="font-weight: 600; color: #0f172a;">${p.model}</div>
+                    <div style="font-size: 12px; color: #64748b;">${p.spec}</div>
+                    ${noteHtml}
+                </td>
+                <td>${custDisplay}</td>
+                <td class="text-center"><strong>${p.condition}</strong></td>
+                <td class="text-center"><span class="badge ${isReady ? 'ready' : 'sold'}">${statusText}</span></td>
+                <td class="text-center" style="white-space: nowrap;">
+                    <button class="btn-edit" onclick="openEditModal(${p.id})">✏️ แก้ไข</button>
+                    ${isReady ? `
+                        <button class="btn-print-row" onclick="fillPrintLabel('${p.imei}', '${p.model}', '${p.spec}', '${p.customerName || ''}')">🖨️ ใบปะหน้า</button>
+                        <button class="btn-sell" onclick="markAsSold(${p.id})">🚚 จัดส่งแล้ว</button>
+                    ` : ''}
+                    <button class="btn-del" onclick="deletePhone(${p.id})">ลบ</button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        if (displayList.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="7" class="text-center" style="padding: 35px; color: #94a3b8;">ไม่พบรายการกล่องมือถือที่ค้นหา</td></tr>`;
+        }
+
+        document.getElementById('countNew').innerText = `${countNew} กล่อง`;
+        document.getElementById('countUsed').innerText = `${countUsed} กล่อง`;
+        document.getElementById('countNoLoc').innerText = `${countNoLoc} กล่อง`;
+        document.getElementById('countSold').innerText = `${countSold} กล่อง`;
+        document.getElementById('badgeTotalReady').innerText = `${countNew + countUsed}`;
+        document.getElementById('badgeShelfCount').innerText = `${shelfSet.size}`;
+    }
+
+    function renderShelfMap() {
+        const shelfGrid = document.getElementById('shelfGrid');
+        shelfGrid.innerHTML = '';
+        const shelfMap = {};
+
+        columnShelfMap.forEach(item => {
+            shelfMap[item.shelf] = { items: [], models: {}, defaultModel: item.defaultModel };
+        });
+
+        phones.forEach(p => {
+            const isReady = (p.status === 'พร้อมจัดส่ง' || p.status === 'พร้อมขาย');
+            if (!isReady) return;
+            const loc = (p.location && p.location.trim() !== '') ? p.location.trim() : 'ยังไม่ระบุชั้นวาง';
+            if (!shelfMap[loc]) shelfMap[loc] = { items: [], models: {}, defaultModel: '' };
+            shelfMap[loc].items.push(p);
+            shelfMap[loc].models[p.model] = (shelfMap[loc].models[p.model] || 0) + 1;
+        });
+
+        const sortedShelves = Object.keys(shelfMap).sort((a, b) => a.localeCompare(b, 'th', { numeric: true }));
+
+        sortedShelves.forEach(shelfName => {
+            const info = shelfMap[shelfName];
+            let modelSummary = Object.entries(info.models)
+                .map(([m, c]) => `• ${m} (${c} กล่อง)`)
+                .join('<br>');
+            
+            if (!modelSummary) {
+                modelSummary = info.defaultModel 
+                    ? `<span style="color:#64748b;">หมวดหลัก: ${info.defaultModel} (0 กล่อง)</span>` 
+                    : `<span style="color:#94a3b8;">ยังไม่มีกล่องในชั้นนี้</span>`;
+            }
+
+            const addLocValue = shelfName === 'ยังไม่ระบุชั้นวาง' ? '' : shelfName;
+            const defaultModelForBtn = info.defaultModel || (Object.keys(info.models)[0] || '');
+
+            const card = document.createElement('div');
+            card.className = 'shelf-card' + (currentSelectedShelf === shelfName ? ' selected' : '');
+            card.innerHTML = `
+                <div class="shelf-card-top" onclick="showShelfItems('${shelfName}')">
+                    <div class="shelf-card-header">
+                        <span class="shelf-name">🗄️ ${shelfName}</span>
+                        <span class="shelf-count">${info.items.length} กล่อง</span>
+                    </div>
+                    <div class="shelf-models">${modelSummary}</div>
+                </div>
+                <button class="btn-add-shelf" onclick="quickAddToShelf('${addLocValue}', '${defaultModelForBtn}')">➕ เพิ่มสินค้าในชั้นนี้</button>
+            `;
+            shelfGrid.appendChild(card);
+        });
+
+        if (currentSelectedShelf && shelfMap[currentSelectedShelf]) {
+            showShelfItems(currentSelectedShelf);
+        }
+    }
+
+    function showShelfItems(shelfName) {
+        currentSelectedShelf = shelfName;
+        const detailBox = document.getElementById('shelfDetailBox');
+        const tbody = document.getElementById('shelfTableBody');
+        detailBox.classList.remove('hidden');
+        document.getElementById('selectedShelfTitle').innerText = `📦 รายการกล่องใน "${shelfName}"`;
+
+        const addLocValue = shelfName === 'ยังไม่ระบุชั้นวาง' ? '' : shelfName;
+        const foundMap = columnShelfMap.find(m => m.shelf === shelfName);
+        const defaultMod = foundMap ? foundMap.defaultModel : '';
+        document.getElementById('btnAddInsideShelfDetail').onclick = () => quickAddToShelf(addLocValue, defaultMod);
+
+        const items = phones.filter(p => {
+            const isReady = (p.status === 'พร้อมจัดส่ง' || p.status === 'พร้อมขาย');
+            const loc = (p.location && p.location.trim() !== '') ? p.location.trim() : 'ยังไม่ระบุชั้นวาง';
+            return isReady && loc === shelfName;
+        });
+
+        tbody.innerHTML = '';
+        items.forEach(p => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><strong>${p.imei}</strong></td>
+                <td><strong>${p.model}</strong> <small style="color:#64748b;">(${p.spec})</small></td>
+                <td>${p.customerName && p.customerName !== '-' ? `<strong>${p.customerName}</strong>` : '-'}</td>
+                <td class="text-center">${p.condition}</td>
+                <td class="text-center">
+                    <button class="btn-edit" onclick="openEditModal(${p.id})">✏️ แก้ไข</button>
+                    <button class="btn-sell" onclick="markAsSold(${p.id})">🚚 จัดส่งแล้ว</button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        if (items.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="5" class="text-center" style="padding: 25px; color: #94a3b8;">ยังไม่มีรายการกล่องในชั้นนี้</td></tr>`;
+        }
+
+        detailBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function searchShelfItem() {
+        const kw = document.getElementById('shelfSearchInput').value.toLowerCase().trim();
+        const resBox = document.getElementById('shelfSearchResult');
+        if (!kw) {
+            resBox.classList.add('hidden');
+            return;
+        }
+
+        const matches = phones.filter(p => {
+            const isReady = (p.status === 'พร้อมจัดส่ง' || p.status === 'พร้อมขาย');
+            return isReady && (p.imei.toLowerCase().includes(kw) || p.model.toLowerCase().includes(kw) || (p.customerName && p.customerName.toLowerCase().includes(kw)));
+        });
+
+        resBox.classList.remove('hidden');
+        if (matches.length === 0) {
+            resBox.innerHTML = `❌ ไม่พบกล่องที่ค้นหาคำว่า "<strong>${kw}</strong>" ในสต๊อกพร้อมจัดส่ง`;
+        } else {
+            const listHtml = matches.slice(0, 10).map(m => {
+                const loc = m.location || 'ยังไม่ระบุชั้นวาง';
+                return `• <strong>${m.imei}</strong> (${m.model}) ${m.customerName && m.customerName !== '-' ? `[ลูกค้า: ${m.customerName}]` : ''} ➔ อยู่ที่ <span style="background:#1e2a78; color:#fff; padding:2px 8px; border-radius:4px;">${loc}</span>`;
+            }).join('<br>');
+            resBox.innerHTML = `<strong>🔍 พบ ${matches.length} รายการ:</strong><br>${listHtml}`;
+        }
+    }
+
+    function updateLabel() {
+        const codeVal = document.getElementById('custCode').value.trim();
+        const namePhoneVal = document.getElementById('custNamePhone').value.trim();
+        const addrVal = document.getElementById('custAddress').value.trim();
+
+        if (codeVal) document.getElementById('lblCode').innerText = codeVal;
+        if (namePhoneVal) document.getElementById('lblReceiverName').innerText = namePhoneVal;
+        if (addrVal) document.getElementById('lblReceiverAddr').innerText = addrVal;
+    }
+
+    renderTable();
+</script>
+
+</body>
+</html>
