@@ -1114,5 +1114,75 @@
   // เผื่อเรียกใช้งานจากโค้ดเพิ่ม/ลบ/แก้ไขสต๊อกเดิมของหน้าเว็บ
   window.syncStockRealtime = pushStockToFirebase;
 </script>
+</body><!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>ระบบเรียลไทม์ ฮ่องกงแบงก์</title>
+  <!-- เรียกใช้งานไลบรารี PeerJS -->
+  <script src="https://unpkg.com"></script>
+</head>
+<body>
+  <h2>ระบบส่งข้อมูลเรียลไทม์ (ไม่ผ่านคลาวด์)</h2>
+  
+  <p>ไอดีของคุณคือ: <strong id="my-id">กำลังสร้าง...</strong></p>
+  
+  <!-- ส่วนสำหรับเชื่อมต่อกับเครื่องอื่น -->
+  <input type="text" id="peer-id-input" placeholder="วางไอดีของเพื่อนที่นี่">
+  <button onclick="connectToPeer()">เชื่อมต่อ</button>
+  <hr>
+
+  <!-- ส่วนส่งข้อความ -->
+  <input type="text" id="msg-input" placeholder="พิมพ์ข้อความเรียลไทม์...">
+  <button onclick="sendMessage()">ส่งข้อมูล</button>
+
+  <ul id="messages"></ul>
+
+  <script>
+    const peer = new Peer(); // สร้างตัวตนบนเครือข่ายอัตโนมัติ
+    let conn = null;
+
+    // แสดง ID ของเครื่องเราเมื่อพร้อมใช้งาน
+    peer.on('open', (id) => {
+      document.getElementById('my-id').textContent = id;
+    });
+
+    // รอรับการเชื่อมต่อจากเครื่องอื่น
+    peer.on('connection', (connection) => {
+      conn = connection;
+      setupReceiver();
+      alert('มีคนเชื่อมต่อเข้ามาแล้ว!');
+    });
+
+    // ฟังก์ชันกดเชื่อมต่อหาเพื่อน
+    function connectToPeer() {
+      const friendId = document.getElementById('peer-id-input').value;
+      conn = peer.connect(friendId);
+      setupReceiver();
+    }
+
+    // ฟังก์ชันรอรับข้อความ
+    function setupReceiver() {
+      conn.on('data', (data) => {
+        const li = document.createElement('li');
+        li.textContent = "เพื่อน: " + data;
+        document.getElementById('messages').appendChild(li);
+      });
+    }
+
+    // ฟังก์ชันส่งข้อความ
+    function sendMessage() {
+      const msg = document.getElementById('msg-input').value;
+      if (conn && msg) {
+        conn.send(msg);
+        const li = document.createElement('li');
+        li.textContent = "ฉัน: " + msg;
+        document.getElementById('messages').appendChild(li);
+        document.getElementById('msg-input').value = '';
+      }
+    }
+  </script>
 </body>
+</html>
+
 </html>
